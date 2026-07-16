@@ -25,7 +25,7 @@ return {
     local api = vim.api
     local tb = require("telescope.builtin")
 
-    -- ─── Diagnostic UI ───────────────────────────────────────────
+    -- Diagnostic UI
     vim.diagnostic.config({
       underline = true,
       update_in_insert = false,
@@ -46,11 +46,11 @@ return {
       },
     })
 
-    -- ─── Augroups (must be defined BEFORE use) ───────────────────
+    -- Augroups
     local attach_group = api.nvim_create_augroup("UserLspAttach", { clear = true })
     local highlight_group = api.nvim_create_augroup("LspHighlight", { clear = true })
 
-    -- ─── On Attach ───────────────────────────────────────────────
+    -- On Attach
     api.nvim_create_autocmd("LspAttach", {
       group = attach_group,
       callback = function(event)
@@ -62,23 +62,23 @@ return {
           vim.keymap.set(mode or "n", keys, fn, { buffer = buf, desc = "LSP: " .. desc })
         end
 
-        -- ── Navigation ──────────────────────────────────────────
+        -- Navigation
         map("gd", tb.lsp_definitions, "Goto Definition")
         map("gD", lsp.buf.declaration, "Goto Declaration")
         map("gr", tb.lsp_references, "Goto References")
         map("gI", tb.lsp_implementations, "Goto Implementation")
         map("gy", tb.lsp_type_definitions, "Goto Type Definition")
 
-        -- ── Symbols ─────────────────────────────────────────────
+        -- Symbols
         map("<leader>ds", tb.lsp_document_symbols, "Document Symbols")
         map("<leader>ws", tb.lsp_dynamic_workspace_symbols, "Workspace Symbols")
 
-        -- ── Actions ─────────────────────────────────────────────
+        -- Actions
         map("<leader>rn", lsp.buf.rename, "Rename Symbol")
         map("<leader>ca", lsp.buf.code_action, "Code Action")
         map("<leader>ca", lsp.buf.code_action, "Code Action", "v")
 
-        -- ── Hover & Signature (modern API with border) ───────────
+        -- Hover & Signature
         map("K", function()
           lsp.buf.hover({ border = "rounded", max_width = 80 })
         end, "Hover Documentation")
@@ -89,7 +89,7 @@ return {
           lsp.buf.signature_help({ border = "rounded", max_width = 80 })
         end, "Signature Help", "i")
 
-        -- ── Diagnostics ──────────────────────────────────────────
+        -- Diagnostics
         map("[d", function()
           vim.diagnostic.jump({ count = -1 })
         end, "Prev Diagnostic")
@@ -105,7 +105,7 @@ return {
         map("<leader>dl", vim.diagnostic.open_float, "Line Diagnostics")
         map("<leader>dq", vim.diagnostic.setloclist, "Diagnostics to Quickfix")
 
-        -- ── Document Highlight ───────────────────────────────────
+        -- Document Highlight
         if client and client:supports_method(methods.textDocument_documentHighlight) then
           api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
             buffer = buf,
@@ -119,17 +119,16 @@ return {
           })
         end
 
-        -- ── Inlay Hints (v0.11.6 compatible) ─────────────────────
+        -- Inlay Hints
         if client and client:supports_method(methods.textDocument_inlayHint) then
           map("<leader>th", function()
             vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
           end, "Toggle Inlay Hints")
         end
 
-        -- ── Code Lens ────────────────────────────────────────────
+        -- Code Lens
         if client and client:supports_method(methods.textDocument_codeLens) then
           map("<leader>cl", lsp.codelens.run, "Run Code Lens")
-          map("<leader>cl", vim.lsp.codelens.run, "Run Code Lens")
 
           api.nvim_create_autocmd({ "BufEnter", "BufWritePost" }, {
             buffer = buf,
@@ -139,7 +138,7 @@ return {
       end,
     })
 
-    -- ─── Capabilities ─────────────────────────────────────────────
+    -- Capabilities
     local capabilities = vim.tbl_deep_extend(
       "force",
       lsp.protocol.make_client_capabilities(),
@@ -148,9 +147,10 @@ return {
     capabilities.textDocument.completion.completionItem.labelDetailsSupport = true
     capabilities.textDocument.foldingRange = { dynamicRegistration = false, lineFoldingOnly = true }
 
-    -- ─── LSP Servers ──────────────────────────────────────────────
+    -- LSP Servers
     local servers = {
 
+      -- Lua
       lua_ls = {
         settings = {
           Lua = {
@@ -170,10 +170,17 @@ return {
         },
       },
 
+      -- Python
       basedpyright = {
         settings = {
           python = {
-            pythonPath = vim.fn.exepath("python3"),
+            pythonPath = (function()
+              local venv = vim.fn.getcwd() .. "/.venv/bin/python"
+              if vim.fn.executable(venv) == 1 then
+                return venv
+              end
+              return vim.fn.exepath("python3")
+            end)(),
             analysis = {
               typeCheckingMode = "standard",
               diagnosticMode = "workspace",
@@ -198,7 +205,7 @@ return {
         end,
       },
 
-      -- ── C / C++ ─────────────────────────────────────────────────
+      -- C / C++
       -- clangd = {
       --   cmd = {
       --     "clangd",
@@ -212,164 +219,202 @@ return {
       --   filetypes = { "c", "cpp", "objc", "objcpp", "cuda", "proto" },
       -- },
 
-      -- ── Rust ────────────────────────────────────────────────────
-      rust_analyzer = {
-        settings = {
-          ["rust-analyzer"] = {
-            cargo = {
-              allFeatures = true,
-              buildScripts = { enable = true },
-            },
-            checkOnSave = {
-              command = "clippy",
-              allTargets = true,
-            },
-            procMacro = { enable = true },
-            inlayHints = {
-              bindingModeHints = { enable = false },
-              chainingHints = { enable = true },
-              closureReturnTypeHints = { enable = "always" },
-              lifetimeElisionHints = { enable = "skip_trivial" },
-              reborrowHints = { enable = "mutable" },
-              typeHints = { enable = true },
-            },
-          },
-        },
-      },
+      -- Assembly (NASM / GAS / GO / ARM / RISC-V — via cargo install asm-lsp)
+      -- asm_lsp = {
+      --   filetypes = { "asm", "vmasm" },
+      -- },
 
-      -- ── .NET / C# ───────────────────────────────────────────────
-      omnisharp = {
-        cmd = { "omnisharp" },
-        enable_roslyn_analyzers = true,
-        enable_import_completion = true,
-        organize_imports_on_format = true,
-        settings = {
-          FormattingOptions = { EnableEditorConfigSupport = true },
-          RoslynExtensionsOptions = { enableAnalyzersSupport = true },
-        },
-      },
+      -- Rust
+      -- rust_analyzer = {
+      --   settings = {
+      --     ["rust-analyzer"] = {
+      --       cargo = {
+      --         allFeatures = true,
+      --         buildScripts = { enable = true },
+      --       },
+      --       checkOnSave = {
+      --         command = "clippy",
+      --         allTargets = true,
+      --       },
+      --       procMacro = { enable = true },
+      --       inlayHints = {
+      --         bindingModeHints = { enable = false },
+      --         chainingHints = { enable = true },
+      --         closureReturnTypeHints = { enable = "always" },
+      --         lifetimeElisionHints = { enable = "skip_trivial" },
+      --         reborrowHints = { enable = "mutable" },
+      --         typeHints = { enable = true },
+      --       },
+      --     },
+      --   },
+      -- },
 
-      ts_ls = {
-        settings = {
-          typescript = {
-            format = { enable = false },
-            inlayHints = {
-              includeInlayParameterNameHints = "all",
-              includeInlayParameterNameHintsWhenArgumentMatchesName = false,
-              includeInlayFunctionParameterTypeHints = true,
-              includeInlayVariableTypeHints = true,
-              includeInlayPropertyDeclarationTypeHints = true,
-              includeInlayFunctionLikeReturnTypeHints = true,
-              includeInlayEnumMemberValueHints = true,
-            },
-          },
+      -- .NET / C# (requires Mono on Linux/macOS for full functionality)
+      -- omnisharp = {
+      --   cmd = { "omnisharp" },
+      --   enable_roslyn_analyzers = true,
+      --   enable_import_completion = true,
+      --   organize_imports_on_format = true,
+      --   settings = {
+      --     FormattingOptions = { EnableEditorConfigSupport = true },
+      --     RoslynExtensionsOptions = { enableAnalyzersSupport = true },
+      --   },
+      -- },
 
-          javascript = {
-            format = { enable = false },
-            inlayHints = {
-              includeInlayParameterNameHints = "literals",
-              includeInlayFunctionLikeReturnTypeHints = true,
-            },
-          },
-        },
-      },
+      -- JavaScript / TypeScript
+      -- ts_ls = {
+      --   settings = {
+      --     typescript = {
+      --       format = { enable = false },
+      --       inlayHints = {
+      --         includeInlayParameterNameHints = "all",
+      --         includeInlayParameterNameHintsWhenArgumentMatchesName = false,
+      --         includeInlayFunctionParameterTypeHints = true,
+      --         includeInlayVariableTypeHints = true,
+      --         includeInlayPropertyDeclarationTypeHints = true,
+      --         includeInlayFunctionLikeReturnTypeHints = true,
+      --         includeInlayEnumMemberValueHints = true,
+      --       },
+      --     },
+      --     javascript = {
+      --       format = { enable = false },
+      --       inlayHints = {
+      --         includeInlayParameterNameHints = "literals",
+      --         includeInlayFunctionLikeReturnTypeHints = true,
+      --       },
+      --     },
+      --   },
+      -- },
 
-      gopls = {
-        settings = {
-          gopls = {
-            gofumpt = true,
-            staticcheck = true,
-            vulncheck = "Imports",
-            usePlaceholders = false,
-            completeFunctionCalls = true,
-            matcher = "Fuzzy",
-            semanticTokens = true,
-            diagnosticsDelay = "500ms",
+      -- svelte = {},
 
-            analyses = {
-              unusedparams = true,
-              unusedvariable = true,
-              shadow = true,
-              nilness = true,
-              useany = true,
-              appends = true,
-              assign = true,
-              atomic = true,
-              bools = true,
-              composites = true,
-              copylocks = true,
-              defers = true,
-              deprecated = true,
-              errorsas = true,
-              httpresponse = true,
-              infertypeargs = true,
-              loopclosure = true,
-              lostcancel = true,
-              printf = true,
-              slog = true,
-              sortslice = true,
-              stdversion = true,
-              stringintconv = true,
-              testinggoroutine = true,
-              timeformat = true,
-              unmarshal = true,
-              unreachable = true,
-              unusedresult = true,
-              waitgroup = true,
-            },
+      -- Go
+      -- gopls = {
+      --   settings = {
+      --     gopls = {
+      --       gofumpt = true,
+      --       staticcheck = true,
+      --       vulncheck = "Imports",
+      --       usePlaceholders = false,
+      --       completeFunctionCalls = true,
+      --       matcher = "Fuzzy",
+      --       semanticTokens = true,
+      --       diagnosticsDelay = "500ms",
+      --
+      --       analyses = {
+      --         unusedparams = true,
+      --         unusedvariable = true,
+      --         shadow = true,
+      --         nilness = true,
+      --         useany = true,
+      --         appends = true,
+      --         assign = true,
+      --         atomic = true,
+      --         bools = true,
+      --         composites = true,
+      --         copylocks = true,
+      --         defers = true,
+      --         deprecated = true,
+      --         errorsas = true,
+      --         httpresponse = true,
+      --         infertypeargs = true,
+      --         loopclosure = true,
+      --         lostcancel = true,
+      --         printf = true,
+      --         slog = true,
+      --         sortslice = true,
+      --         stdversion = true,
+      --         stringintconv = true,
+      --         testinggoroutine = true,
+      --         timeformat = true,
+      --         unmarshal = true,
+      --         unreachable = true,
+      --         unusedresult = true,
+      --         waitgroup = true,
+      --       },
+      --
+      --       codelenses = {
+      --         generate = true,
+      --         regenerate_cgo = true,
+      --         tidy = true,
+      --         upgrade_dependency = true,
+      --         vendor = true,
+      --         vulncheck = true,
+      --         test = true,
+      --         gc_details = false,
+      --       },
+      --
+      --       hints = {
+      --         assignVariableTypes = true,
+      --         compositeLiteralFields = true,
+      --         compositeLiteralTypes = true,
+      --         constantValues = true,
+      --         functionTypeParameters = true,
+      --         parameterNames = false,
+      --         rangeVariableTypes = true,
+      --       },
+      --     },
+      --   },
+      -- },
 
-            codelenses = {
-              generate = true,
-              regenerate_cgo = true,
-              tidy = true,
-              upgrade_dependency = true,
-              vendor = true,
-              vulncheck = true,
-              test = true,
-              gc_details = false,
-            },
+      -- Zig
+      -- zls = {},
 
-            hints = {
-              assignVariableTypes = true,
-              compositeLiteralFields = true,
-              compositeLiteralTypes = true,
-              constantValues = true,
-              functionTypeParameters = true,
-              parameterNames = false,
-              rangeVariableTypes = true,
-            },
-          },
-        },
-      },
+      -- Kotlin
+      -- kotlin_language_server = {},
 
-      html = { filetypes = { "html" } },
-      eslint = { settings = { workingDirectory = { mode = "auto" } } },
+      -- PHP
+      -- intelephense = {},
+
+      -- PowerShell
+      -- powershell_es = {
+      --   bundle_path = vim.fn.stdpath("data") .. "/mason/packages/powershell-editor-services",
+      -- },
+
+      -- Web
+      -- html = { filetypes = { "html" } },
+      -- cssls = {},
+      -- emmet_ls = {
+      --   filetypes = { "html", "css", "scss", "javascriptreact", "typescriptreact", "vue" },
+      -- },
+      -- eslint = { settings = { workingDirectory = { mode = "auto" } } },
+      --
+      -- tailwindcss = {
+      --   filetypes = {
+      --     "html",
+      --     "css",
+      --     "scss",
+      --     "javascript",
+      --     "javascriptreact",
+      --     "typescript",
+      --     "typescriptreact",
+      --     "vue",
+      --     "svelte",
+      --   },
+      --   init_options = { userLanguages = { eelixir = "html" } },
+      -- },
+
+      -- Shell
       bashls = {
         settings = {
           bashIde = { globPattern = "**/*@(.sh|.bash|.zsh|.command)" },
         },
       },
 
-      tailwindcss = {
-        filetypes = {
-          "html",
-          "css",
-          "scss",
-          "javascript",
-          "javascriptreact",
-          "typescript",
-          "typescriptreact",
-          "vue",
-          "svelte",
+      -- Data / Config formats
+      yamlls = {
+        settings = {
+          yaml = { keyOrdering = false },
         },
-        init_options = { userLanguages = { eelixir = "html" } },
       },
+      jsonls = {},
 
+      -- Containers
       dockerls = {},
       docker_compose_language_service = {},
     }
 
-    -- ─── Install & Register ───────────────────────────────────────
+    -- Install & Register
     for name, cfg in pairs(servers) do
       cfg.capabilities = vim.tbl_deep_extend("force", {}, capabilities, cfg.capabilities or {})
       lsp.config(name, cfg)
