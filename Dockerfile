@@ -10,6 +10,16 @@ RUN pacman -Syu --noconfirm --needed \
   less bat man locate sudo tree \
   && pacman -Scc --noconfirm
 
+# Build and install Neovim from source
+RUN cd /tmp && \
+  git clone https://github.com/neovim/neovim && \
+  cd neovim && \
+  git checkout v0.11.6 && \
+  make CMAKE_BUILD_TYPE=Release && \
+  sudo make install && \
+  nvim --version && \
+  cd / && rm -rf /tmp/neovim
+
 RUN groupadd -g ${GID} ${USERNAME} && \
   useradd -m -l -u ${UID} -g ${GID} -G wheel -s /bin/bash ${USERNAME} && \
   echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel && \
