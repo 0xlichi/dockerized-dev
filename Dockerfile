@@ -32,11 +32,12 @@ RUN --mount=type=secret,id=user_pass \
 
 WORKDIR /home/${USERNAME}
 
+COPY nvim/     /home/${USERNAME}/.config/nvim/
 COPY .fonts/   /home/${USERNAME}/.fonts/
 COPY yazi/     /home/${USERNAME}/.config/yazi/
 COPY starship/ /home/${USERNAME}/.config/starship/
 COPY .bashrc   /home/${USERNAME}/.bashrc
-COPY nvim/     /home/${USERNAME}/.config/nvim/
+COPY .vim   /home/${USERNAME}/.vim/
 
 RUN chown -R ${UID}:${GID} /home/${USERNAME}
 
